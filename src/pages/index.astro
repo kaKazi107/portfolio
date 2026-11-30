@@ -65,7 +65,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
     (function () {
       var el = document.querySelector('[data-spot]');
       if (!el) return;
-      var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // The spotlight follows the visitor's own pointer, so it stays smooth even with reduced motion.
       var tx = 0, ty = 0, x = 0, y = 0, raf = 0, hideTimer = 0;
 
       function set(px, py) {
@@ -84,7 +84,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
         var r = el.getBoundingClientRect();
         tx = e.clientX - r.left;
         ty = e.clientY - r.top;
-        if (jump || reduce) { x = tx; y = ty; set(x, y); return; }
+        if (jump) { x = tx; y = ty; set(x, y); return; }
         if (!raf) raf = requestAnimationFrame(loop);
       }
 
@@ -378,6 +378,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
     display: flex;
     width: max-content;
     animation: marquee 38s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .track {
+      animation-duration: 120s;
+    }
   }
   .ticker:hover .track {
     animation-play-state: paused;

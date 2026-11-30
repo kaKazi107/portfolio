@@ -281,13 +281,12 @@ ul {
     transform: none;
   }
 }
+/* Reduced motion (OS setting): stop things that move on their own. Fades and colour
+   changes stay, since they don't cause motion sickness. Components handle their own
+   movement (the welcome screen swaps its slide for a fade). */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .dot {
+    animation: none;
   }
 }
 

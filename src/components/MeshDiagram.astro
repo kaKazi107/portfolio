@@ -55,6 +55,11 @@ const route = ['a', 'n2', 'n3', 'n5', 'b'].map((id) => `${by[id].x},${by[id].y}`
     stroke-dasharray: 8 10;
     animation: flow 1.6s linear infinite;
   }
+  @media (prefers-reduced-motion: reduce) {
+    .route {
+      animation: none;
+    }
+  }
   .node rect {
     fill: var(--paper);
     stroke: currentColor;

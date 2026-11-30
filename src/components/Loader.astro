@@ -2,7 +2,7 @@
 // Welcome screen. Shown once per browser session, only when JavaScript runs.
 // It plays a fixed sequence of greetings (same length on every device), waits for the
 // fonts and hero photo if they're still loading, holds on "Welcome", then lifts like a
-// curtain while the page fades in underneath. Fail-safe in Base.astro: 6s maximum.
+// curtain while the page fades in underneath. Fail-safe in Base.astro: 7s maximum.
 import { site } from '../data/site';
 ---
 
@@ -52,9 +52,11 @@ import { site } from '../data/site';
       ['안녕하세요', 'Korean'],
       ['Hallo', 'German'],
     ];
-    var STEP = reduce ? 0 : 170;   // ms per greeting
-    var HOLD = reduce ? 300 : 650; // ms on the final "Welcome"
-    var LIFT = reduce ? 60 : 1000;  // curtain lift duration (matches CSS)
+    // Reduced motion (an OS setting) keeps the same sequence but swaps movement for
+    // gentle crossfades and a fade-out instead of the sliding curtain.
+    var STEP = reduce ? 200 : 170; // ms per greeting
+    var HOLD = reduce ? 650 : 650; // ms on the final "Welcome"
+    var LIFT = reduce ? 800 : 1000; // exit duration (matches CSS)
 
     // Real work we wait for: fonts and the hero photo (if this page has one).
     var tasks = [document.fonts ? document.fonts.ready : Promise.resolve()];
@@ -117,12 +119,8 @@ import { site } from '../data/site';
       }, HOLD);
     }
 
-    if (reduce) {
-      Promise.all(tasks).then(welcome);
-    } else {
-      show(0);
-      setTimeout(next, STEP);
-    }
+    show(0);
+    setTimeout(next, STEP);
   })();
 </script>
 
@@ -218,6 +216,32 @@ import { site } from '../data/site';
   .l-bar {
     height: 2px;
     background: color-mix(in srgb, var(--paper) 18%, transparent);
+  }
+  /* Reduced motion: no sliding or scaling, only opacity. */
+  @media (prefers-reduced-motion: reduce) {
+    :global(.is-loading) .loader {
+      transition: opacity 0.8s ease;
+    }
+    :global(.is-leaving) .loader {
+      transform: none;
+      border-radius: 0;
+      opacity: 0;
+    }
+    :global(.is-leaving) .l-center,
+    :global(.is-leaving) .l-top,
+    :global(.is-leaving) .l-bottom,
+    :global(.is-leaving) .l-bar {
+      transform: none;
+    }
+    .l-word:global(.in),
+    .l-word:global(.final) {
+      animation: wordFade 0.22s ease;
+    }
+    @keyframes wordFade {
+      from {
+        opacity: 0.15;
+      }
+    }
   }
   .l-bar i {
     display: block;
