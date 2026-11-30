@@ -3,6 +3,7 @@ import { Picture } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import ProjectVisual from '../components/ProjectVisual.astro';
 import hero from '../assets/photos/hero.jpg';
+import heroColor from '../assets/photos/hero-color.jpg';
 import { site, ticker, projects, changelog, now } from '../data/site';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -29,18 +30,85 @@ const pad = (n: number) => String(n).padStart(2, '0');
       </dl>
     </div>
     <figure class="portrait" data-reveal style="--d:.12s">
-      <Picture
-        src={hero}
-        alt="Kazi Walid Hasan in a black suit and tie, standing in a brick-walled corridor, in black and white"
-        widths={[420, 640, 860, 1100, 1400]}
-        sizes="(max-width: 860px) 92vw, 40vw"
-        formats={['avif', 'webp']}
-        loading="eager"
-        fetchpriority="high"
-      />
-      <figcaption class="mono"><span>Fig. 01</span><span class="faint">K.W.H., 2026</span></figcaption>
+      <div class="spot" data-spot>
+        <Picture
+          src={hero}
+          alt="Kazi Walid Hasan in a black suit and tie, standing in a brick-walled corridor, in black and white"
+          widths={[420, 640, 860, 1100, 1400]}
+          sizes="(max-width: 860px) 92vw, 40vw"
+          formats={['avif', 'webp']}
+          loading="eager"
+          fetchpriority="high"
+          data-hero-img
+        />
+        <div class="spot-color" aria-hidden="true">
+          <Picture
+            src={heroColor}
+            alt=""
+            widths={[420, 640, 860, 1100, 1400]}
+            sizes="(max-width: 860px) 92vw, 40vw"
+            formats={['avif', 'webp']}
+            loading="eager"
+          />
+        </div>
+      </div>
+      <figcaption class="mono">
+        <span>Fig. 01</span>
+        <span class="faint hint-hover">Move your cursor over me</span>
+        <span class="faint hint-touch">Tap the photo</span>
+      </figcaption>
     </figure>
   </section>
+
+  <script is:inline>
+    // Colour spotlight: a circle of colour follows the pointer over the portrait.
+    (function () {
+      var el = document.querySelector('[data-spot]');
+      if (!el) return;
+      var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var tx = 0, ty = 0, x = 0, y = 0, raf = 0, hideTimer = 0;
+
+      function set(px, py) {
+        el.style.setProperty('--x', px + 'px');
+        el.style.setProperty('--y', py + 'px');
+      }
+      function loop() {
+        // ease towards the pointer so the spotlight trails slightly behind it
+        x += (tx - x) * 0.18;
+        y += (ty - y) * 0.18;
+        set(x, y);
+        if (Math.abs(tx - x) > 0.3 || Math.abs(ty - y) > 0.3) raf = requestAnimationFrame(loop);
+        else raf = 0;
+      }
+      function target(e, jump) {
+        var r = el.getBoundingClientRect();
+        tx = e.clientX - r.left;
+        ty = e.clientY - r.top;
+        if (jump || reduce) { x = tx; y = ty; set(x, y); return; }
+        if (!raf) raf = requestAnimationFrame(loop);
+      }
+
+      el.addEventListener('pointerenter', function (e) {
+        if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+        target(e, true);
+        el.classList.add('on');
+      });
+      el.addEventListener('pointermove', function (e) {
+        if (e.pointerType === 'mouse' || e.pointerType === 'pen') target(e, false);
+      });
+      el.addEventListener('pointerleave', function (e) {
+        if (e.pointerType === 'mouse' || e.pointerType === 'pen') el.classList.remove('on');
+      });
+      // Touch: tap to reveal colour at that spot for a moment.
+      el.addEventListener('pointerdown', function (e) {
+        if (e.pointerType !== 'touch') return;
+        target(e, true);
+        el.classList.add('on');
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(function () { el.classList.remove('on'); }, 1400);
+      });
+    })();
+  </script>
 
   <!-- ============ TICKER ============ -->
   <div class="ticker" aria-label="Highlights">
@@ -257,6 +325,46 @@ const pad = (n: number) => String(n).padStart(2, '0');
     display: flex;
     justify-content: space-between;
     padding-top: 10px;
+  }
+
+  /* ---------- Colour spotlight on the portrait ---------- */
+  @property --r {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+  .spot {
+    position: relative;
+    --x: 50%;
+    --y: 40%;
+    --r: 0px;
+    transition: --r 0.55s var(--ease);
+    touch-action: pan-y;
+    cursor: crosshair;
+  }
+  .spot.on {
+    --r: clamp(90px, 11vw, 170px);
+  }
+  .spot-color {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    -webkit-mask-image: radial-gradient(circle var(--r) at var(--x) var(--y), #000 0%, #000 45%, transparent 100%);
+    mask-image: radial-gradient(circle var(--r) at var(--x) var(--y), #000 0%, #000 45%, transparent 100%);
+  }
+  .hint-touch {
+    display: none;
+  }
+  @media (hover: none) {
+    .hint-hover {
+      display: none;
+    }
+    .hint-touch {
+      display: inline;
+    }
+    .spot {
+      cursor: default;
+    }
   }
 
   /* ---------- Ticker ---------- */

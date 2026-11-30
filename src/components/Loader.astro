@@ -1,0 +1,180 @@
+---
+// Welcome screen. Shown once per browser session, only when JavaScript runs.
+// It waits for the fonts and the hero photo (so the page appears fully ready),
+// never longer than ~2.2s, and a fail-safe in Base.astro removes it after 4s no matter what.
+import { site } from '../data/site';
+---
+
+<div class="loader" aria-hidden="true">
+  <div class="l-top mono">
+    <span>{site.name}</span>
+    <span>Portfolio · v{site.version}</span>
+  </div>
+
+  <p class="l-word" data-loader-word>Hello</p>
+
+  <div class="l-bottom">
+    <span class="mono l-status" data-loader-status>Setting things up</span>
+    <span class="l-count mono"><span data-loader-count>000</span></span>
+  </div>
+  <div class="l-bar"><i data-loader-bar></i></div>
+</div>
+
+<script is:inline>
+  (function () {
+    var d = document.documentElement;
+    if (!d.classList.contains('is-loading')) return;
+
+    var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var word = document.querySelector('[data-loader-word]');
+    var count = document.querySelector('[data-loader-count]');
+    var bar = document.querySelector('[data-loader-bar]');
+    var status = document.querySelector('[data-loader-status]');
+    var start = performance.now();
+    var MIN = reduce ? 300 : 1300, MAX = 2200;
+
+    // Greetings in languages Walid speaks.
+    var words = ['Hello', 'স্বাগতম', 'नमस्ते', 'Welcome'];
+    var wi = 0, wordTimer = 0;
+    if (!reduce) {
+      wordTimer = setInterval(function () {
+        wi = (wi + 1) % words.length;
+        word.classList.remove('in');
+        void word.offsetWidth;
+        word.textContent = words[wi];
+        word.classList.add('in');
+      }, 420);
+    }
+
+    // Real work we wait for: fonts and the hero photo (if this page has one).
+    var tasks = [document.fonts ? document.fonts.ready : Promise.resolve()];
+    var heroImg = document.querySelector('[data-hero-img]');
+    if (heroImg) {
+      tasks.push(
+        heroImg.complete ? Promise.resolve() :
+        new Promise(function (res) { heroImg.addEventListener('load', res, { once: true }); heroImg.addEventListener('error', res, { once: true }); })
+      );
+    }
+    var labels = ['Loading fonts', 'Developing the photo', 'Almost ready'];
+    var done = 0, ready = false;
+    tasks.forEach(function (t) {
+      t.then(function () {
+        done++;
+        status.textContent = labels[Math.min(done, labels.length - 1)];
+      });
+    });
+    Promise.all(tasks).then(function () { ready = true; });
+
+    var shown = 0, finished = false;
+    // Animation frames pause in background tabs; this timer finishes the loader on schedule anyway.
+    var guard = setTimeout(function () { shown = 100; finish(); }, MAX + 400);
+    function tick(now) {
+      if (finished) return;
+      var t = now - start;
+      // progress follows time, but can only pass 90 once the real work is done
+      var timeP = Math.min(1, t / MIN);
+      var target = ready ? 100 * timeP : Math.min(90, 90 * timeP + 10 * (done / tasks.length));
+      if (t > MAX) target = 100;
+      shown += (target - shown) * 0.12;
+      if (target === 100 && shown > 99.4) shown = 100;
+      var n = Math.round(shown);
+      count.textContent = String(n).padStart(3, '0');
+      bar.style.transform = 'scaleX(' + shown / 100 + ')';
+      if (shown >= 100) return finish();
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(guard);
+      clearInterval(wordTimer);
+      count.textContent = '100';
+      bar.style.transform = 'scaleX(1)';
+      word.textContent = 'Welcome';
+      status.textContent = 'Ready';
+      try { sessionStorage.setItem('welcomed', '1'); } catch (e) {}
+      setTimeout(function () {
+        d.classList.add('is-leaving');
+        setTimeout(function () {
+          d.classList.remove('is-loading', 'is-leaving');
+          document.dispatchEvent(new Event('loader:done'));
+        }, reduce ? 50 : 850);
+      }, reduce ? 0 : 220);
+    }
+  })();
+</script>
+
+<style>
+  .loader {
+    display: none;
+  }
+  :global(.is-loading) .loader {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: grid;
+    grid-template-rows: auto 1fr auto auto;
+    padding: clamp(18px, 3vw, 32px) var(--gutter);
+    background: var(--ink);
+    color: var(--paper);
+    transition: transform 0.85s cubic-bezier(0.76, 0, 0.24, 1);
+  }
+  :global(.is-leaving) .loader {
+    transform: translateY(-100%);
+  }
+  :global(html.is-loading) {
+    overflow: hidden;
+  }
+  .l-top {
+    display: flex;
+    justify-content: space-between;
+    opacity: 0.7;
+  }
+  .l-word {
+    align-self: center;
+    justify-self: center;
+    margin: 0;
+    font-size: clamp(3rem, 12vw, 9rem);
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    line-height: 1.1;
+    font-family: var(--sans), 'Nirmala UI', 'Noto Sans Bengali', 'Noto Sans Devanagari', sans-serif;
+  }
+  .l-word:global(.in) {
+    animation: wordIn 0.38s cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+  @keyframes wordIn {
+    from {
+      opacity: 0;
+      transform: translateY(30%);
+    }
+  }
+  .l-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 14px;
+  }
+  .l-status {
+    opacity: 0.7;
+  }
+  .l-count {
+    font-size: clamp(2.4rem, 7vw, 5rem);
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+    text-transform: none;
+  }
+  .l-bar {
+    height: 2px;
+    background: color-mix(in srgb, var(--paper) 18%, transparent);
+  }
+  .l-bar i {
+    display: block;
+    height: 100%;
+    background: var(--paper);
+    transform-origin: left;
+    transform: scaleX(0);
+  }
+</style>
