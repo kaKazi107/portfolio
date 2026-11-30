@@ -2,7 +2,7 @@
 // Welcome screen. Shown once per browser session, only when JavaScript runs.
 // It plays a fixed sequence of greetings (same length on every device), waits for the
 // fonts and hero photo if they're still loading, holds on "Welcome", then lifts like a
-// curtain while the page fades in underneath. Fail-safe in Base.astro: 7s maximum.
+// curtain while the page fades in underneath. Fail-safe in Base.astro: 5s maximum.
 import { site } from '../data/site';
 ---
 
@@ -36,27 +36,22 @@ import { site } from '../data/site';
     var bar = document.querySelector('[data-loader-bar]');
     var status = document.querySelector('[data-loader-status]');
 
-    // Greetings: the languages Walid speaks first, then widely spoken ones.
+    // Greetings: the languages Walid speaks first, then a few widely spoken ones.
     var words = [
       ['Hello', 'English'],
       ['স্বাগতম', 'Bangla'],
       ['नमस्ते', 'Hindi'],
-      ['خوش آمدید', 'Urdu'],
       ['Hola', 'Spanish'],
       ['Bonjour', 'French'],
-      ['你好', 'Mandarin'],
-      ['مرحبا', 'Arabic'],
       ['Olá', 'Portuguese'],
-      ['こんにちは', 'Japanese'],
-      ['Привет', 'Russian'],
-      ['안녕하세요', 'Korean'],
-      ['Hallo', 'German'],
+      ['مرحبا', 'Arabic'],
+      ['你好', 'Mandarin'],
     ];
     // Reduced motion (an OS setting) keeps the same sequence but swaps movement for
     // gentle crossfades and a fade-out instead of the sliding curtain.
-    var STEP = reduce ? 200 : 170; // ms per greeting
-    var HOLD = reduce ? 650 : 650; // ms on the final "Welcome"
-    var LIFT = reduce ? 800 : 1000; // exit duration (matches CSS)
+    var STEP = reduce ? 140 : 120; // ms per greeting
+    var HOLD = reduce ? 450 : 450; // ms on the final "Welcome"
+    var LIFT = reduce ? 450 : 750; // exit duration (matches CSS)
 
     // Real work we wait for: fonts and the hero photo (if this page has one).
     var tasks = [document.fonts ? document.fonts.ready : Promise.resolve()];
@@ -137,7 +132,7 @@ import { site } from '../data/site';
     padding: clamp(18px, 3vw, 32px) var(--gutter);
     background: var(--ink);
     color: var(--paper);
-    transition: transform 1s cubic-bezier(0.76, 0, 0.24, 1), border-radius 1s cubic-bezier(0.76, 0, 0.24, 1);
+    transition: transform 0.75s cubic-bezier(0.76, 0, 0.24, 1), border-radius 0.75s cubic-bezier(0.76, 0, 0.24, 1);
   }
   :global(.is-leaving) .loader {
     transform: translateY(-100%);
@@ -175,10 +170,10 @@ import { site } from '../data/site';
       'Noto Sans', 'Noto Sans Bengali', 'Noto Sans Devanagari', 'Noto Sans Arabic', 'Noto Sans CJK SC', sans-serif;
   }
   .l-word:global(.in) {
-    animation: wordIn 0.26s cubic-bezier(0.2, 0.7, 0.1, 1);
+    animation: wordIn 0.16s cubic-bezier(0.2, 0.7, 0.1, 1);
   }
   .l-word:global(.final) {
-    animation: wordFinal 0.55s cubic-bezier(0.2, 0.7, 0.1, 1);
+    animation: wordFinal 0.4s cubic-bezier(0.2, 0.7, 0.1, 1);
   }
   .l-lang {
     margin: 10px 0 0;
@@ -220,7 +215,7 @@ import { site } from '../data/site';
   /* Reduced motion: no sliding or scaling, only opacity. */
   @media (prefers-reduced-motion: reduce) {
     :global(.is-loading) .loader {
-      transition: opacity 0.8s ease;
+      transition: opacity 0.45s ease;
     }
     :global(.is-leaving) .loader {
       transform: none;
@@ -235,7 +230,7 @@ import { site } from '../data/site';
     }
     .l-word:global(.in),
     .l-word:global(.final) {
-      animation: wordFade 0.22s ease;
+      animation: wordFade 0.13s ease;
     }
     @keyframes wordFade {
       from {

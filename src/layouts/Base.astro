@@ -49,13 +49,13 @@ const ogImage = new URL('/og.png', base).href;
         try { welcomed = sessionStorage.getItem('welcomed') === '1'; } catch (e) { welcomed = true; }
         if (!welcomed) {
           d.classList.add('is-loading');
-          // Fail-safe: never keep a visitor on the welcome screen longer than 7s.
+          // Fail-safe: never keep a visitor on the welcome screen longer than 5s.
           setTimeout(function () {
             if (d.classList.contains('is-loading')) {
               d.classList.remove('is-loading', 'is-leaving');
               document.dispatchEvent(new Event('loader:done'));
             }
-          }, 7000);
+          }, 5000);
         }
       })();
     </script>
