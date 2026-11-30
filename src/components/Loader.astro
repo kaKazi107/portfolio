@@ -1,7 +1,8 @@
 ---
 // Welcome screen. Shown once per browser session, only when JavaScript runs.
-// It waits for the fonts and the hero photo (so the page appears fully ready),
-// never longer than ~2.2s, and a fail-safe in Base.astro removes it after 4s no matter what.
+// It plays a fixed sequence of greetings (same length on every device), waits for the
+// fonts and hero photo if they're still loading, holds on "Welcome", then lifts like a
+// curtain while the page fades in underneath. Fail-safe in Base.astro: 6s maximum.
 import { site } from '../data/site';
 ---
 
@@ -11,7 +12,10 @@ import { site } from '../data/site';
     <span>Portfolio · v{site.version}</span>
   </div>
 
-  <p class="l-word" data-loader-word>Hello</p>
+  <div class="l-center">
+    <p class="l-word" data-loader-word>Hello</p>
+    <p class="l-lang mono" data-loader-lang>English</p>
+  </div>
 
   <div class="l-bottom">
     <span class="mono l-status" data-loader-status>Setting things up</span>
@@ -27,81 +31,97 @@ import { site } from '../data/site';
 
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     var word = document.querySelector('[data-loader-word]');
+    var lang = document.querySelector('[data-loader-lang]');
     var count = document.querySelector('[data-loader-count]');
     var bar = document.querySelector('[data-loader-bar]');
     var status = document.querySelector('[data-loader-status]');
-    var start = performance.now();
-    var MIN = reduce ? 300 : 1300, MAX = 2200;
 
-    // Greetings in languages Walid speaks.
-    var words = ['Hello', 'স্বাগতম', 'नमस्ते', 'Welcome'];
-    var wi = 0, wordTimer = 0;
-    if (!reduce) {
-      wordTimer = setInterval(function () {
-        wi = (wi + 1) % words.length;
-        word.classList.remove('in');
-        void word.offsetWidth;
-        word.textContent = words[wi];
-        word.classList.add('in');
-      }, 420);
-    }
+    // Greetings: the languages Walid speaks first, then widely spoken ones.
+    var words = [
+      ['Hello', 'English'],
+      ['স্বাগতম', 'Bangla'],
+      ['नमस्ते', 'Hindi'],
+      ['خوش آمدید', 'Urdu'],
+      ['Hola', 'Spanish'],
+      ['Bonjour', 'French'],
+      ['你好', 'Mandarin'],
+      ['مرحبا', 'Arabic'],
+      ['Olá', 'Portuguese'],
+      ['こんにちは', 'Japanese'],
+      ['Привет', 'Russian'],
+      ['안녕하세요', 'Korean'],
+      ['Hallo', 'German'],
+    ];
+    var STEP = reduce ? 0 : 170;   // ms per greeting
+    var HOLD = reduce ? 300 : 650; // ms on the final "Welcome"
+    var LIFT = reduce ? 60 : 1000;  // curtain lift duration (matches CSS)
 
     // Real work we wait for: fonts and the hero photo (if this page has one).
     var tasks = [document.fonts ? document.fonts.ready : Promise.resolve()];
     var heroImg = document.querySelector('[data-hero-img]');
-    if (heroImg) {
-      tasks.push(
-        heroImg.complete ? Promise.resolve() :
-        new Promise(function (res) { heroImg.addEventListener('load', res, { once: true }); heroImg.addEventListener('error', res, { once: true }); })
-      );
+    if (heroImg && !heroImg.complete) {
+      tasks.push(new Promise(function (res) {
+        heroImg.addEventListener('load', res, { once: true });
+        heroImg.addEventListener('error', res, { once: true });
+      }));
     }
-    var labels = ['Loading fonts', 'Developing the photo', 'Almost ready'];
-    var done = 0, ready = false;
-    tasks.forEach(function (t) {
-      t.then(function () {
-        done++;
-        status.textContent = labels[Math.min(done, labels.length - 1)];
-      });
-    });
+    var ready = false;
     Promise.all(tasks).then(function () { ready = true; });
+    var statusLines = ['Loading fonts', 'Developing the photo', 'Polishing pixels', 'Almost ready'];
 
-    var shown = 0, finished = false;
-    // Animation frames pause in background tabs; this timer finishes the loader on schedule anyway.
-    var guard = setTimeout(function () { shown = 100; finish(); }, MAX + 400);
-    function tick(now) {
-      if (finished) return;
-      var t = now - start;
-      // progress follows time, but can only pass 90 once the real work is done
-      var timeP = Math.min(1, t / MIN);
-      var target = ready ? 100 * timeP : Math.min(90, 90 * timeP + 10 * (done / tasks.length));
-      if (t > MAX) target = 100;
-      shown += (target - shown) * 0.12;
-      if (target === 100 && shown > 99.4) shown = 100;
-      var n = Math.round(shown);
-      count.textContent = String(n).padStart(3, '0');
-      bar.style.transform = 'scaleX(' + shown / 100 + ')';
-      if (shown >= 100) return finish();
-      requestAnimationFrame(tick);
+    function show(i) {
+      word.textContent = words[i][0];
+      lang.textContent = words[i][1];
+      word.classList.remove('in');
+      void word.offsetWidth;
+      word.classList.add('in');
+      var p = Math.round(((i + 1) / (words.length + 1)) * 100);
+      setProgress(p);
+      status.textContent = statusLines[Math.min(statusLines.length - 1, Math.floor((i / words.length) * statusLines.length))];
     }
-    requestAnimationFrame(tick);
+    function setProgress(p) {
+      count.textContent = String(p).padStart(3, '0');
+      bar.style.transform = 'scaleX(' + p / 100 + ')';
+    }
 
-    function finish() {
+    var i = 0, finished = false;
+    function next() {
       if (finished) return;
+      i++;
+      // After the last greeting: only move on once the real work is done
+      // (keep cycling if not; the fail-safe in Base.astro caps the total at 6s).
+      if (i >= words.length) {
+        if (ready) return welcome();
+        i = 0;
+      }
+      show(i);
+      setTimeout(next, STEP);
+    }
+
+    function welcome() {
       finished = true;
-      clearTimeout(guard);
-      clearInterval(wordTimer);
-      count.textContent = '100';
-      bar.style.transform = 'scaleX(1)';
       word.textContent = 'Welcome';
+      lang.textContent = 'to my portfolio';
+      word.classList.remove('in');
+      void word.offsetWidth;
+      word.classList.add('in', 'final');
       status.textContent = 'Ready';
+      setProgress(100);
       try { sessionStorage.setItem('welcomed', '1'); } catch (e) {}
       setTimeout(function () {
+        // Lift the curtain and start the page's own entrance at the same moment,
+        // so the page is already fading in as it's uncovered.
         d.classList.add('is-leaving');
-        setTimeout(function () {
-          d.classList.remove('is-loading', 'is-leaving');
-          document.dispatchEvent(new Event('loader:done'));
-        }, reduce ? 50 : 850);
-      }, reduce ? 0 : 220);
+        document.dispatchEvent(new Event('loader:done'));
+        setTimeout(function () { d.classList.remove('is-loading', 'is-leaving'); }, LIFT);
+      }, HOLD);
+    }
+
+    if (reduce) {
+      Promise.all(tasks).then(welcome);
+    } else {
+      show(0);
+      setTimeout(next, STEP);
     }
   })();
 </script>
@@ -119,10 +139,20 @@ import { site } from '../data/site';
     padding: clamp(18px, 3vw, 32px) var(--gutter);
     background: var(--ink);
     color: var(--paper);
-    transition: transform 0.85s cubic-bezier(0.76, 0, 0.24, 1);
+    transition: transform 1s cubic-bezier(0.76, 0, 0.24, 1), border-radius 1s cubic-bezier(0.76, 0, 0.24, 1);
   }
   :global(.is-leaving) .loader {
     transform: translateY(-100%);
+    border-bottom-left-radius: 50% 12vh;
+    border-bottom-right-radius: 50% 12vh;
+  }
+  :global(.is-leaving) .l-center,
+  :global(.is-leaving) .l-top,
+  :global(.is-leaving) .l-bottom,
+  :global(.is-leaving) .l-bar {
+    opacity: 0;
+    transform: translateY(-24px);
+    transition: opacity 0.4s ease, transform 0.6s ease;
   }
   :global(html.is-loading) {
     overflow: hidden;
@@ -132,23 +162,42 @@ import { site } from '../data/site';
     justify-content: space-between;
     opacity: 0.7;
   }
-  .l-word {
+  .l-center {
     align-self: center;
     justify-self: center;
+    text-align: center;
+  }
+  .l-word {
     margin: 0;
     font-size: clamp(3rem, 12vw, 9rem);
     font-weight: 600;
-    letter-spacing: -0.05em;
-    line-height: 1.1;
-    font-family: var(--sans), 'Nirmala UI', 'Noto Sans Bengali', 'Noto Sans Devanagari', sans-serif;
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+    font-family: var(--sans), 'Nirmala UI', 'Segoe UI', 'Microsoft YaHei', 'Yu Gothic', 'Malgun Gothic',
+      'Noto Sans', 'Noto Sans Bengali', 'Noto Sans Devanagari', 'Noto Sans Arabic', 'Noto Sans CJK SC', sans-serif;
   }
   .l-word:global(.in) {
-    animation: wordIn 0.38s cubic-bezier(0.2, 0.7, 0.1, 1);
+    animation: wordIn 0.26s cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+  .l-word:global(.final) {
+    animation: wordFinal 0.55s cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+  .l-lang {
+    margin: 10px 0 0;
+    opacity: 0.55;
+    min-height: 1.2em;
   }
   @keyframes wordIn {
     from {
+      opacity: 0.2;
+      transform: translateY(18%);
+    }
+  }
+  @keyframes wordFinal {
+    from {
       opacity: 0;
-      transform: translateY(30%);
+      transform: translateY(12%) scale(0.96);
+      letter-spacing: 0.02em;
     }
   }
   .l-bottom {
@@ -176,5 +225,6 @@ import { site } from '../data/site';
     background: var(--paper);
     transform-origin: left;
     transform: scaleX(0);
+    transition: transform 0.25s ease-out;
   }
 </style>
