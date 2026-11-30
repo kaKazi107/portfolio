@@ -241,13 +241,19 @@ const pad = (n: number) => String(n).padStart(2, '0');
 <style>
   /* ---------- Hero ---------- */
   .hero {
+    /* Photo height that always fits on screen: viewport minus header, ticker and padding */
+    --photo-h: clamp(420px, calc(100svh - 60px - 52px - 96px), 720px);
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    gap: clamp(24px, 5vw, 72px);
-    align-items: end;
-    padding-top: clamp(28px, 6vw, 72px);
-    padding-bottom: clamp(36px, 5vw, 64px);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: clamp(32px, 5vw, 88px);
+    align-items: center;
+    padding-top: 48px;
+    padding-bottom: 48px;
     min-height: calc(100svh - 60px - 52px);
+  }
+  .hero-text {
+    /* the name is sized from this column's width, so it always fits */
+    container-type: inline-size;
   }
   .status {
     display: inline-flex;
@@ -262,7 +268,9 @@ const pad = (n: number) => String(n).padStart(2, '0');
     font-size: 0.78rem;
   }
   .name {
-    font-size: clamp(3.6rem, 10.4vw, 10rem);
+    /* "Kazi Walid" is ~5.1em wide: 18.5% of the column keeps it on one line;
+       15svh stops it towering over the photo on short laptop screens */
+    font-size: clamp(3rem, min(18.5cqi, 15svh), 9.5rem);
     font-weight: 650;
     letter-spacing: -0.055em;
     line-height: 0.86;
@@ -312,8 +320,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
   .portrait {
     margin: 0;
     justify-self: end;
-    width: 100%;
-    max-width: 520px;
+    /* 4:5 photo: width follows the height that fits the screen, but never more than ~44% of the row */
+    width: min(calc(var(--photo-h) * 0.8), 44vw);
   }
   .portrait :global(img) {
     width: 100%;
@@ -601,10 +609,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
       grid-template-columns: 1fr;
       min-height: 0;
       align-items: start;
+      padding-top: clamp(28px, 6vw, 48px);
     }
     .portrait {
       justify-self: stretch;
-      max-width: none;
+      width: auto;
       order: 2;
     }
     .portrait :global(img) {
